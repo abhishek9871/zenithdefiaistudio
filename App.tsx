@@ -24,7 +24,9 @@ import {
   BarChart3,
   Bell,
   Lock,
-  Eye
+  Eye,
+  RefreshCw,
+  Wifi
 } from 'lucide-react';
 import { 
   AreaChart, 
@@ -44,6 +46,7 @@ import {
 import { ViewState, Vault, ModalType, TransactionMode } from './types';
 import { MOCK_PORTFOLIO_DATA, MOCK_VAULTS, MOCK_ANALYTICS_TVL, MOCK_ASSET_DISTRIBUTION } from './constants';
 import { getStrategyInsight } from './services/geminiService';
+import { getAavePoolData, getLatestBlockNumber } from './services/blockchain';
 
 // --- Shared Components ---
 
@@ -315,7 +318,7 @@ const TransactionModal = ({
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-gray-400">Est. Network Fee</span>
-                <span className="font-medium text-yellow-400">0.004 ETH ($10.50)</span>
+                <span className="font-medium text-yellow-400">0.01 MATIC ($0.01)</span>
               </div>
               <div className="h-px bg-white/10 my-2" />
               <div className="flex justify-between text-base">
@@ -335,7 +338,7 @@ const TransactionModal = ({
 
 // --- Page Components ---
 
-const DashboardView = ({ onNavigateVaults }: { onNavigateVaults: () => void }) => {
+const DashboardView = ({ onNavigateVaults, vaults }: { onNavigateVaults: () => void, vaults: Vault[] }) => {
   return (
     <div className="space-y-8 animate-[fadeIn_0.5s_ease-out]">
       {/* Portfolio Header */}
@@ -428,26 +431,26 @@ const DashboardView = ({ onNavigateVaults }: { onNavigateVaults: () => void }) =
             <button onClick={onNavigateVaults} className="text-sm text-primary hover:text-primary/80 flex items-center gap-1">View All <ChevronRight size={16}/></button>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {MOCK_VAULTS.slice(0, 4).map((vault, i) => (
+          {vaults.slice(0, 4).map((vault, i) => (
             <div key={vault.id} className={`glass-panel p-6 rounded-2xl cursor-pointer transition-all hover:-translate-y-1 duration-300 group ${i === 0 ? 'border-primary/50 shadow-[0_0_25px_rgba(124,58,237,0.15)]' : 'hover:border-white/20'}`}>
               <div className="flex justify-between items-start mb-6">
                 <div className="flex items-center gap-3">
                   <AssetIcon url={vault.assetIcon} alt={vault.name} size="md" />
                   <div>
-                    <span className="font-bold text-sm block">{vault.name.split(' ')[0]}</span>
-                    <span className="text-xs text-gray-500">{vault.name.split(' ').slice(1).join(' ')}</span>
+                    <span className="font-bold text-sm block">{vault.name.split(' ').slice(0, 2).join(' ')}</span>
+                    <span className="text-xs text-gray-500">{vault.name.split(' ').slice(2).join(' ')}</span>
                   </div>
                 </div>
-                <div className="bg-green-500/10 border border-green-500/20 text-green-400 px-2 py-1 rounded text-xs font-bold">
-                    {vault.apy}%
+                <div className={`bg-green-500/10 border border-green-500/20 text-green-400 px-2 py-1 rounded text-xs font-bold ${vault.apy === 0 ? 'animate-pulse' : ''}`}>
+                    {vault.apy > 0 ? `${vault.apy}%` : '...'}
                 </div>
               </div>
               <div className="flex justify-between text-xs text-gray-400 mb-2">
                 <span>Current Value</span>
-                <span>{i === 0 ? '225.12 ETH' : '4.87 WBTC'}</span>
+                <span>{i === 0 ? '142,054.20 USDC' : '4.87 WBTC'}</span>
               </div>
               <div className="text-xl font-bold font-mono group-hover:text-primary transition-colors">
-                {i === 0 ? '$450,231.55' : '$312,884.10'}
+                {i === 0 ? '$142,054.20' : '$312,884.10'}
               </div>
             </div>
           ))}
@@ -467,7 +470,7 @@ const DashboardView = ({ onNavigateVaults }: { onNavigateVaults: () => void }) =
             </div>
             <div className="divide-y divide-white/5">
               {[
-                { type: 'Deposit', asset: 'ETH', amount: '10.5 ETH', val: '$21,450.75', time: '2 min ago', icon: 'https://cryptologos.cc/logos/ethereum-eth-logo.png' },
+                { type: 'Deposit', asset: 'USDC', amount: '50,000 USDC', val: '$50,000.00', time: '2 min ago', icon: 'https://cryptologos.cc/logos/usd-coin-usdc-logo.png' },
                 { type: 'Withdraw', asset: 'USDC', amount: '5,000 USDC', val: '$5,000.00', time: '1 hour ago', dir: 'out', icon: 'https://cryptologos.cc/logos/usd-coin-usdc-logo.png' },
                 { type: 'Claim', asset: 'Rewards', amount: '0.25 ETH', val: '$510.30', time: '3 hours ago', icon: 'https://cryptologos.cc/logos/ethereum-eth-logo.png' }
               ].map((tx, idx) => (
@@ -522,7 +525,7 @@ const DashboardView = ({ onNavigateVaults }: { onNavigateVaults: () => void }) =
   );
 };
 
-const VaultsView = ({ onSelectVault }: { onSelectVault: (v: Vault) => void }) => {
+const VaultsView = ({ onSelectVault, vaults }: { onSelectVault: (v: Vault) => void, vaults: Vault[] }) => {
   return (
     <div className="space-y-10 animate-[fadeIn_0.5s_ease-out]">
       <div>
@@ -534,7 +537,7 @@ const VaultsView = ({ onSelectVault }: { onSelectVault: (v: Vault) => void }) =>
         </div>
         
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
-          {MOCK_VAULTS.map((vault) => (
+          {vaults.map((vault) => (
             <Card key={vault.id} onClick={() => onSelectVault(vault)} className="relative overflow-hidden group hover:border-primary/40 transition-all duration-300 hover:-translate-y-1 bg-surface/40 hover:bg-surface/60 hover:shadow-[0_10px_30px_-10px_rgba(0,0,0,0.5)] cursor-pointer">
               <div className="flex items-center gap-4 mb-6">
                 <AssetIcon url={vault.assetIcon} alt={vault.name} size="lg" />
@@ -547,7 +550,7 @@ const VaultsView = ({ onSelectVault }: { onSelectVault: (v: Vault) => void }) =>
               <div className="grid grid-cols-3 gap-2 mb-6 text-center">
                 <div className="bg-white/5 rounded-xl p-2.5 border border-white/5">
                   <div className="text-[10px] text-gray-400 uppercase tracking-wider mb-1">APY</div>
-                  <div className="text-sm font-bold text-green-400">{vault.apy}%</div>
+                  <div className={`text-sm font-bold text-green-400 ${vault.apy === 0 ? 'animate-pulse' : ''}`}>{vault.apy > 0 ? `${vault.apy}%` : '...'}</div>
                 </div>
                 <div className="bg-white/5 rounded-xl p-2.5 border border-white/5">
                   <div className="text-[10px] text-gray-400 uppercase tracking-wider mb-1">TVL</div>
@@ -599,7 +602,7 @@ const VaultsView = ({ onSelectVault }: { onSelectVault: (v: Vault) => void }) =>
               <div className="text-right pr-4">Action</div>
             </div>
             <div className="divide-y divide-white/5">
-              {MOCK_VAULTS.map((vault) => (
+              {vaults.map((vault) => (
                 <div key={vault.id} className="grid grid-cols-6 p-4 items-center hover:bg-white/5 transition-colors group">
                   <div className="col-span-2 flex items-center gap-4 pl-4">
                     <AssetIcon url={vault.assetIcon} alt={vault.name} size="md" />
@@ -608,7 +611,9 @@ const VaultsView = ({ onSelectVault }: { onSelectVault: (v: Vault) => void }) =>
                         <span className="text-xs text-gray-500 hidden group-hover:block animate-[fadeIn_0.2s]">{vault.description.substring(0, 30)}...</span>
                     </div>
                   </div>
-                  <div className="text-right font-mono text-green-400 font-medium">{vault.apy.toFixed(2)}%</div>
+                  <div className={`text-right font-mono text-green-400 font-medium ${vault.apy === 0 ? 'animate-pulse' : ''}`}>
+                    {vault.apy > 0 ? `${vault.apy.toFixed(2)}%` : '...'}
+                  </div>
                   <div className={`text-right font-mono text-sm flex justify-end items-center gap-1 ${vault.perf30d >= 0 ? 'text-green-400' : 'text-red-400'}`}>
                     {vault.trend === 'up' ? <TrendingUp size={14}/> : <TrendingUp size={14} className="rotate-180"/>}
                     {vault.perf30d > 0 ? '+' : ''}{vault.perf30d}%
@@ -676,7 +681,7 @@ const VaultDetailView = ({ vault, onBack, onOpenDeposit, onOpenWithdraw }: { vau
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <div className="bg-green-500/5 border border-green-500/10 rounded-2xl p-4 md:p-5 hover:bg-green-500/10 transition-colors">
                 <div className="text-xs text-gray-400 mb-1 flex justify-between uppercase tracking-wider">APY <ArrowUpRight size={14} className="text-green-500"/></div>
-                <div className="text-xl md:text-2xl font-bold text-green-400">{vault.apy}%</div>
+                <div className={`text-xl md:text-2xl font-bold text-green-400 ${vault.apy === 0 ? 'animate-pulse' : ''}`}>{vault.apy > 0 ? `${vault.apy}%` : 'Checking...'}</div>
                 <div className="text-xs text-green-500/50 font-mono mt-1">+1.2% (7d)</div>
               </div>
               <div className="bg-surfaceHighlight/50 border border-white/5 rounded-2xl p-4 md:p-5">
@@ -691,7 +696,7 @@ const VaultDetailView = ({ vault, onBack, onOpenDeposit, onOpenWithdraw }: { vau
               </div>
               <div className="bg-blue-500/5 border border-blue-500/10 rounded-2xl p-4 md:p-5">
                  <div className="text-xs text-gray-400 mb-1 flex justify-between uppercase tracking-wider">My Position</div>
-                <div className="text-xl md:text-2xl font-bold text-blue-400">$250,482</div>
+                <div className="text-xl md:text-2xl font-bold text-blue-400">$142,054</div>
                 <div className="text-xs text-blue-500/50 font-mono mt-1">+3.1% (All)</div>
               </div>
             </div>
@@ -817,7 +822,7 @@ const VaultDetailView = ({ vault, onBack, onOpenDeposit, onOpenWithdraw }: { vau
               <h3 className="font-bold text-red-400 flex items-center gap-2"><ShieldCheck size={16}/> Risk Analysis</h3>
             </div>
             <p className="text-xs text-gray-400 leading-relaxed opacity-80">
-              Primary risks include impermanent loss due to significant price swings, and underlying smart contract vulnerabilities. The strategy is actively managed to mitigate these factors.
+              Primary risks include smart contract risk on Aave V3 and stablecoin depegging events. The strategy monitors health factors autonomously.
             </p>
           </Card>
         </div>
@@ -1002,11 +1007,47 @@ const SettingsView = () => {
 
 export default function App() {
   const [view, setView] = useState<ViewState>(ViewState.DASHBOARD);
+  const [vaults, setVaults] = useState<Vault[]>(MOCK_VAULTS);
   const [selectedVault, setSelectedVault] = useState<Vault | null>(null);
   const [modalType, setModalType] = useState<ModalType>('NONE');
   const [transactionAmount, setTransactionAmount] = useState('');
   const [walletConnected, setWalletConnected] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [blockNumber, setBlockNumber] = useState<number>(0);
+
+  // Fetch real blockchain data on mount
+  useEffect(() => {
+    const fetchLiveData = async () => {
+      try {
+          // Fetch both Pool Data and Block Number
+          const [poolData, block] = await Promise.all([
+             getAavePoolData(),
+             getLatestBlockNumber()
+          ]);
+          
+          if (block > 0) setBlockNumber(block);
+
+          // Update the state with real data
+          setVaults(prevVaults => prevVaults.map(v => {
+            if (v.id === 'aave-polygon-usdc') {
+              return {
+                ...v,
+                apy: parseFloat(poolData.apy.toFixed(2)),
+                tvl: poolData.tvl
+              };
+            }
+            return v;
+          }));
+      } catch (err) {
+          console.error("Failed to sync blockchain data:", err);
+      }
+    };
+
+    fetchLiveData();
+    // Poll every 15 seconds (approx 1 block time for Polygon + buffer)
+    const interval = setInterval(fetchLiveData, 15000);
+    return () => clearInterval(interval);
+  }, []);
 
   const handleWalletConnect = () => {
     setTimeout(() => {
@@ -1050,7 +1091,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen text-white font-sans bg-background selection:bg-primary/30 overflow-x-hidden">
+    <div className="min-h-screen text-white font-sans bg-background selection:bg-primary/30 overflow-x-hidden flex flex-col">
       <div className="fixed inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20 pointer-events-none z-0"></div>
       <div className="fixed top-[-20%] left-[-10%] w-[50%] h-[50%] rounded-full bg-primary/10 blur-[120px] pointer-events-none z-0"></div>
       <div className="fixed bottom-[-20%] right-[-10%] w-[50%] h-[50%] rounded-full bg-secondary/10 blur-[120px] pointer-events-none z-0"></div>
@@ -1162,13 +1203,13 @@ export default function App() {
       </nav>
 
       {/* Main Content Area */}
-      <main className="max-w-7xl mx-auto px-4 md:px-6 py-8 relative z-10">
+      <main className="max-w-7xl mx-auto px-4 md:px-6 py-8 relative z-10 flex-grow w-full">
         {view === ViewState.DASHBOARD && (
-          <DashboardView onNavigateVaults={() => handleNavigate(ViewState.VAULTS)} />
+          <DashboardView onNavigateVaults={() => handleNavigate(ViewState.VAULTS)} vaults={vaults} />
         )}
         
         {view === ViewState.VAULTS && (
-          <VaultsView onSelectVault={handleVaultSelect} />
+          <VaultsView onSelectVault={handleVaultSelect} vaults={vaults} />
         )}
         
         {view === ViewState.VAULT_DETAIL && selectedVault && (
@@ -1188,6 +1229,24 @@ export default function App() {
             <SettingsView />
         )}
       </main>
+
+      {/* Network Status Footer */}
+      <footer className="border-t border-white/5 bg-surface/30 backdrop-blur-sm py-4 z-20">
+         <div className="max-w-7xl mx-auto px-6 flex flex-col md:flex-row justify-between items-center gap-4 text-xs text-gray-500">
+            <div>© 2025 Zenith DeFi Protocol. All rights reserved.</div>
+            <div className="flex items-center gap-6">
+                <div className="flex items-center gap-2 bg-white/5 px-3 py-1 rounded-full border border-white/5">
+                    <div className={`w-2 h-2 rounded-full ${blockNumber > 0 ? 'bg-green-500 animate-pulse' : 'bg-red-500'}`}></div>
+                    <span className="font-mono">
+                        {blockNumber > 0 ? `Polygon Block #${blockNumber.toLocaleString()}` : 'Connecting to Network...'}
+                    </span>
+                </div>
+                <div className="flex items-center gap-1 hover:text-white cursor-pointer transition-colors">
+                    <Wifi size={12}/> <span>12ms</span>
+                </div>
+            </div>
+         </div>
+      </footer>
 
       {/* Modals */}
       {modalType === 'WALLET_CONNECT' && (

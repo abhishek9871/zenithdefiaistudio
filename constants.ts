@@ -21,15 +21,15 @@ export const MOCK_ASSET_DISTRIBUTION = [
 
 export const MOCK_VAULTS: Vault[] = [
   {
-    id: 'eth-usdc-lp',
-    name: 'ETH/USDC LP',
-    apy: 48.30,
-    tvl: 12500000,
+    id: 'aave-polygon-usdc',
+    name: 'Aave V3 Polygon',
+    apy: 0, // Initial state, will be hydrated with live blockchain data
+    tvl: 45200000, 
     risk: 'Low',
-    assetIcon: 'https://cryptologos.cc/logos/ethereum-eth-logo.png',
-    description: 'Automated liquidity provision on Uniswap V3 with concentrated ranges.',
-    chartData: Array.from({ length: 15 }, (_, i) => ({ name: `${i}`, value: 10 + Math.random() * 5 + i })),
-    perf30d: 19.38,
+    assetIcon: 'https://cryptologos.cc/logos/usd-coin-usdc-logo.png',
+    description: 'Supply USDC to the Aave V3 protocol on Polygon. Real-time yield from lending interest.',
+    chartData: Array.from({ length: 15 }, (_, i) => ({ name: `${i}`, value: 4 + Math.random() * 0.5 + (i * 0.1) })),
+    perf30d: 3.2,
     trend: 'up'
   },
   {
